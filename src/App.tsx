@@ -671,7 +671,7 @@ function PiecesView({
       >
         <span className="today-card__date">
           <span>{format(today, 'd')}</span>
-          {format(today, 'MMM')}
+          <span>{format(today, 'MMM')}</span>
         </span>
         <span className="today-card__copy">
           <span className="eyebrow">
