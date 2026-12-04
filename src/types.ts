@@ -44,6 +44,7 @@ export interface PieceEvent {
   stage: CeramicStage
   shelfId: string
   measurements?: Measurements
+  photoId?: string
 }
 
 export interface Piece {
@@ -57,7 +58,7 @@ export interface Piece {
   status: PieceStatus
   clay?: string
   glaze?: string
-  photoUrl?: string
+  coverPhotoId?: string
   batchId?: string
   batchName?: string
   daysInStage: number
@@ -92,6 +93,7 @@ export interface LogEntry {
   notes: string
   status: 'draft' | 'complete'
   activities: LogActivity[]
+  photoIds?: string[]
 }
 
 export interface ClayBody {

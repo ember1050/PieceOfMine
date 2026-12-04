@@ -64,26 +64,27 @@ import {
 import './App.css'
 import { Modal } from './components/Modal'
 import { PieceArt } from './components/PieceArt'
+import { Brand } from './components/Brand'
+import { StoredPhoto } from './components/StoredPhoto'
+import { clayBodies, firings, glazes, testTiles } from './data'
+import { usePickedFile } from './hooks/usePickedFile'
+import { useToday } from './hooks/useToday'
+import type {
+  CreatePiecesInput,
+  LogProgressInput,
+  PieceDetailsInput,
+} from './store/commands'
 import {
-  clayBodies,
-  firings,
-  glazes,
-  initialLogEntries,
-  initialPieces,
-  initialShelves,
-  piecePalette,
-  shelfPalette,
-  testTiles,
-  todayKey,
-} from './data'
+  useStudioActions,
+  useStudioPersistence,
+  useStudioView,
+} from './store/hooks'
 import {
   pieceTypeLabels,
   stageLabels,
   type AppTab,
   type CeramicStage,
-  type LogActivity,
   type LogEntry,
-  type Measurements,
   type Piece,
   type PieceType,
   type ProgressDraft,
@@ -114,21 +115,16 @@ const stageOptions: CeramicStage[] = [
 
 const pieceTypes = Object.keys(pieceTypeLabels) as PieceType[]
 
-const uid = (prefix: string) =>
-  `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`
-
-const prototypeToday = parseISO(`${todayKey}T12:00:00`)
-
 const formatLongDate = (date: string) =>
   format(parseISO(`${date}T12:00:00`), 'EEEE, MMMM d')
 
-const getDisplayName = (piece: Piece) => piece.customName || piece.autoName
+const getDisplayName = (piece: Pick<Piece, 'customName' | 'autoName'>) =>
+  piece.customName || piece.autoName
 
-const getStatusForStage = (stage: CeramicStage): Piece['status'] => {
-  if (stage === 'failed') return 'failed'
-  if (stage === 'glaze-fired') return 'finished'
-  return 'wip'
-}
+type PhotoFileInput = { photoFile?: File }
+type NewPieceInput = Omit<CreatePiecesInput, 'photo'> & PhotoFileInput
+type ProgressInput = Omit<LogProgressInput, 'photo'> & PhotoFileInput
+type DetailsInput = Omit<PieceDetailsInput, 'photo'> & PhotoFileInput
 
 const getDefaultStage = (
   shelf: ShelfDefinition | undefined,
@@ -140,11 +136,10 @@ const getDefaultStage = (
 }
 
 function App() {
+  const { shelves, pieces, logEntries, hasSampleData } = useStudioView()
+  const actions = useStudioActions()
+  const persistence = useStudioPersistence()
   const [activeTab, setActiveTab] = useState<AppTab>('pieces')
-  const [pieces, setPieces] = useState<Piece[]>(initialPieces)
-  const [shelves, setShelves] = useState<ShelfDefinition[]>(initialShelves)
-  const [logEntries, setLogEntries] =
-    useState<LogEntry[]>(initialLogEntries)
   const [quickAddOpen, setQuickAddOpen] = useState(false)
   const [newPieceOpen, setNewPieceOpen] = useState(false)
   const [manageShelvesOpen, setManageShelvesOpen] = useState(false)
@@ -162,277 +157,82 @@ function App() {
   const selectedLog = logEntries.find(
     (entry) => entry.date === selectedLogDate,
   )
+  const clayOptions = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...clayBodies.map((clay) => clay.name),
+          ...pieces.flatMap((piece) => (piece.clay ? [piece.clay] : [])),
+        ]),
+      ].sort((a, b) => a.localeCompare(b)),
+    [pieces],
+  )
+  const { renameShelf, addShelf, moveShelf, updateLogEntry: updateLog } =
+    actions
 
   const showToast = (message: string) => {
     setToast(message)
     window.setTimeout(() => setToast(undefined), 2600)
   }
 
-  const addActivityToToday = (activity: LogActivity) => {
-    setLogEntries((current) => {
-      const existing = current.find((entry) => entry.date === todayKey)
-      if (existing) {
-        return current.map((entry) =>
-          entry.id === existing.id
-            ? {
-                ...entry,
-                status: 'draft',
-                activities: [...entry.activities, activity],
-              }
-            : entry,
-        )
-      }
-
-      return [
-        {
-          id: uid('log'),
-          date: todayKey,
-          title: 'Studio day',
-          notes: '',
-          status: 'draft',
-          activities: [activity],
-        },
-        ...current,
-      ]
-    })
+  const savePhoto = async (file: File) => {
+    try {
+      return await actions.savePhoto(file)
+    } catch {
+      showToast('That photo couldn’t be saved, so it was skipped')
+      return undefined
+    }
   }
 
-  const createPieces = (input: {
-    type: PieceType
-    quantity: number
-    batchName?: string
-    clay?: string
-    photoUrl?: string
-  }) => {
-    const firstShelf = shelves[0]
-    if (!firstShelf) return
-
-    const maxSequence = pieces
-      .filter((piece) => piece.type === input.type)
-      .reduce((max, piece) => Math.max(max, piece.sequence), 0)
-    const batchId = input.quantity > 1 ? uid('batch') : undefined
-    const created = Array.from({ length: input.quantity }, (_, index) => {
-      const sequence = maxSequence + index + 1
-      const [color, accent] =
-        piecePalette[(maxSequence + index) % piecePalette.length]
-      const autoName = `${pieceTypeLabels[input.type]} ${String(
-        sequence,
-      ).padStart(3, '0')}`
-
-      return {
-        id: `${input.type}-${sequence}-${Date.now()}`,
-        sequence,
-        autoName,
-        type: input.type,
-        shelfId: firstShelf.id,
-        stage: firstShelf.stageIds[0] ?? ('wet' as const),
-        status: 'wip' as const,
-        clay: input.clay || undefined,
-        photoUrl: input.photoUrl,
-        batchId,
-        batchName: input.batchName || undefined,
-        daysInStage: 0,
-        color,
-        accent,
-        tags: [],
-        measurements: {},
-        history: [
-          {
-            id: uid('event'),
-            date: todayKey,
-            title: 'Created',
-            detail:
-              input.quantity > 1 && input.batchName
-                ? `Part of ${input.batchName}`
-                : 'Added to the studio',
-            stage: firstShelf.stageIds[0] ?? ('wet' as const),
-            shelfId: firstShelf.id,
-          },
-        ],
-      } satisfies Piece
-    })
-
-    setPieces((current) => [...created, ...current])
-    addActivityToToday({
-      id: uid('activity'),
-      type: 'created',
-      title:
-        created.length === 1
-          ? `Created ${created[0].autoName}`
-          : `Created ${created.length} ${pieceTypeLabels[
-              input.type
-            ].toLowerCase()} pieces`,
-      detail:
-        input.clay || input.batchName
-          ? [input.batchName, input.clay].filter(Boolean).join(' · ')
-          : 'Starting details can be added at any time.',
-      time: format(new Date(), 'h:mm a'),
-      pieceIds: created.map((piece) => piece.id),
-    })
+  const createPieces = async ({ photoFile, ...input }: NewPieceInput) => {
+    const photo = photoFile ? await savePhoto(photoFile) : undefined
+    const result = actions.createPieces({ ...input, photo })
+    if (!result) return
     setNewPieceOpen(false)
     setQuickAddOpen(false)
     showToast(
-      created.length === 1
-        ? `${created[0].autoName} added to ${firstShelf.name}`
-        : `${created.length} pieces added to ${firstShelf.name}`,
+      result.created.length === 1
+        ? `${result.created[0].autoName} added to ${result.shelf.name}`
+        : `${result.created.length} pieces added to ${result.shelf.name}`,
     )
   }
 
-  const saveProgress = (input: {
-    pieceId: string
-    shelfId: string
-    stage: CeramicStage
-    note: string
-    measurements: Measurements
-    photoUrl?: string
-  }) => {
-    const piece = pieces.find((candidate) => candidate.id === input.pieceId)
-    const destination = shelves.find((shelf) => shelf.id === input.shelfId)
-    if (!piece || !destination) return
-
-    const event = {
-      id: uid('event'),
-      date: todayKey,
-      title: stageLabels[input.stage],
-      detail: input.note || `Moved to ${destination.name}`,
-      stage: input.stage,
-      shelfId: input.shelfId,
-      measurements: input.measurements,
-    }
-
-    setPieces((current) =>
-      current.map((candidate) =>
-        candidate.id === piece.id
-          ? {
-              ...candidate,
-              shelfId: input.shelfId,
-              stage: input.stage,
-              status: getStatusForStage(input.stage),
-              daysInStage: 0,
-              photoUrl: input.photoUrl || candidate.photoUrl,
-              measurements: {
-                ...candidate.measurements,
-                ...input.measurements,
-              },
-              history: [...candidate.history, event],
-            }
-          : candidate,
-      ),
-    )
-
-    addActivityToToday({
-      id: uid('activity'),
-      type:
-        input.stage === 'glaze-applied'
-          ? 'glaze'
-          : input.stage === 'glaze-fired'
-            ? 'firing'
-            : 'progress',
-      title: `${getDisplayName(piece)} · ${stageLabels[input.stage]}`,
-      detail: input.note || `Moved to ${destination.name}.`,
-      time: format(new Date(), 'h:mm a'),
-      pieceIds: [piece.id],
-    })
+  const saveProgress = async ({ photoFile, ...input }: ProgressInput) => {
+    const photo = photoFile ? await savePhoto(photoFile) : undefined
+    const result = actions.logProgress({ ...input, photo })
+    if (!result) return
     setProgressDraft(undefined)
-    showToast(`${getDisplayName(piece)} updated`)
+    showToast(`${getDisplayName(result.piece)} updated`)
   }
 
-  const savePieceDetails = (input: {
-    pieceId: string
-    customName?: string
-    clay?: string
-    batchName?: string
-    tags: string[]
-    photoUrl?: string
-  }) => {
-    setPieces((current) =>
-      current.map((piece) =>
-        piece.id === input.pieceId
-          ? {
-              ...piece,
-              customName: input.customName,
-              clay: input.clay,
-              batchName: input.batchName,
-              tags: input.tags,
-              photoUrl: input.photoUrl || piece.photoUrl,
-            }
-          : piece,
-      ),
-    )
+  const savePieceDetails = async ({ photoFile, ...input }: DetailsInput) => {
+    const photo = photoFile ? await savePhoto(photoFile) : undefined
+    actions.updatePieceDetails({ ...input, photo })
     setEditingPieceId(undefined)
     setSelectedPieceId(input.pieceId)
     showToast('Details saved — no progress logged')
   }
 
-  const renameShelf = (id: string, name: string) => {
-    setShelves((current) =>
-      current.map((shelf) => (shelf.id === id ? { ...shelf, name } : shelf)),
-    )
-  }
-
-  const addShelf = () => {
-    setShelves((current) => [
-      ...current,
-      {
-        id: uid('shelf'),
-        name: `Shelf ${current.length + 1}`,
-        color: shelfPalette[current.length % shelfPalette.length],
-        stageIds: ['wet'],
-      },
-    ])
-  }
-
-  const moveShelf = (id: string, direction: -1 | 1) => {
-    setShelves((current) => {
-      const index = current.findIndex((shelf) => shelf.id === id)
-      const nextIndex = index + direction
-      if (index < 0 || nextIndex < 0 || nextIndex >= current.length) {
-        return current
-      }
-      const reordered = [...current]
-      const [shelf] = reordered.splice(index, 1)
-      reordered.splice(nextIndex, 0, shelf)
-      return reordered
-    })
-  }
-
   const removeShelf = (id: string, destinationId: string) => {
     if (shelves.length <= 1 || id === destinationId) return
-    setPieces((current) =>
-      current.map((piece) =>
-        piece.shelfId === id
-          ? { ...piece, shelfId: destinationId, daysInStage: 0 }
-          : piece,
-      ),
-    )
-    setShelves((current) => current.filter((shelf) => shelf.id !== id))
+    actions.removeShelf(id, destinationId)
     showToast('Shelf removed and pieces moved safely')
   }
 
-  const updateLog = (id: string, updates: Partial<LogEntry>) => {
-    setLogEntries((current) =>
-      current.map((entry) =>
-        entry.id === id ? { ...entry, ...updates } : entry,
-      ),
-    )
+  const openTodayLog = () => {
+    setSelectedLogDate(actions.openTodayLog().date)
   }
 
-  const openTodayLog = () => {
-    const today = logEntries.find((entry) => entry.date === todayKey)
-    if (today) {
-      setSelectedLogDate(today.date)
-    } else {
-      const newEntry: LogEntry = {
-        id: uid('log'),
-        date: todayKey,
-        title: 'Studio day',
-        notes: '',
-        status: 'draft',
-        activities: [],
-      }
-      setLogEntries((current) => [newEntry, ...current])
-      setSelectedLogDate(todayKey)
-    }
+  const addLogPhoto = async (logEntryId: string, file: File) => {
+    const photo = await savePhoto(file)
+    if (!photo) return
+    actions.addLogPhoto(logEntryId, photo)
+    showToast('Photo added to this studio day')
+  }
+
+  const startFresh = async () => {
+    await actions.removeSampleData()
+    showToast('Sample pieces removed. Your studio is ready.')
   }
 
   const renderTab = () => {
@@ -449,6 +249,8 @@ function App() {
           onOpenTodayLog={openTodayLog}
           onManageShelves={() => setManageShelvesOpen(true)}
           onNewPiece={() => setNewPieceOpen(true)}
+          hasSampleData={hasSampleData}
+          onStartFresh={startFresh}
         />
       )
     }
@@ -499,7 +301,12 @@ function App() {
           <div>
             <strong>My studio</strong>
             <span>
-              <span className="sync-dot" /> Prototype saved locally
+              <span
+                className={`sync-dot ${persistence === 'memory' ? 'sync-dot--off' : ''}`}
+              />{' '}
+              {persistence === 'device'
+                ? 'Saved on this device'
+                : 'Demo mode · not saved'}
             </span>
           </div>
         </div>
@@ -561,14 +368,14 @@ function App() {
           }}
           onPlaceholder={(label) => {
             setQuickAddOpen(false)
-            showToast(`${label} is represented in this prototype`)
+            showToast(`${label} tracking is coming soon`)
           }}
         />
       )}
 
       {newPieceOpen && (
         <NewPieceModal
-          clayOptions={clayBodies.map((clay) => clay.name)}
+          clayOptions={clayOptions}
           onClose={() => setNewPieceOpen(false)}
           onCreate={createPieces}
         />
@@ -593,7 +400,7 @@ function App() {
       {editingPiece && (
         <EditPieceModal
           piece={editingPiece}
-          clayOptions={clayBodies.map((clay) => clay.name)}
+          clayOptions={clayOptions}
           onClose={() => {
             setEditingPieceId(undefined)
             setSelectedPieceId(editingPiece.id)
@@ -630,6 +437,7 @@ function App() {
           pieces={pieces}
           onClose={() => setSelectedLogDate(undefined)}
           onUpdate={(updates) => updateLog(selectedLog.id, updates)}
+          onAddPhoto={(file) => addLogPhoto(selectedLog.id, file)}
           onOpenPiece={(pieceId) => {
             setSelectedLogDate(undefined)
             setSelectedPieceId(pieceId)
@@ -643,21 +451,6 @@ function App() {
           {toast}
         </div>
       )}
-    </div>
-  )
-}
-
-function Brand() {
-  return (
-    <div className="brand" aria-label="Piece of Mine">
-      <div className="brand-mark" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-      <span>
-        Piece<span>of</span>Mine
-      </span>
     </div>
   )
 }
@@ -685,6 +478,18 @@ function PageHeader({
   )
 }
 
+function PreviewNotice() {
+  return (
+    <p className="preview-notice">
+      <Sparkles size={16} />
+      <span>
+        <strong>Preview with sample data.</strong> Tracking your own clay
+        bodies, glazes, firings, and insights is coming next.
+      </span>
+    </p>
+  )
+}
+
 function PiecesView({
   pieces,
   shelves,
@@ -694,6 +499,8 @@ function PiecesView({
   onOpenTodayLog,
   onManageShelves,
   onNewPiece,
+  hasSampleData,
+  onStartFresh,
 }: {
   pieces: Piece[]
   shelves: ShelfDefinition[]
@@ -703,12 +510,17 @@ function PiecesView({
   onOpenTodayLog: () => void
   onManageShelves: () => void
   onNewPiece: () => void
+  hasSampleData: boolean
+  onStartFresh: () => void
 }) {
   const [scope, setScope] = useState<'wip' | 'finished' | 'all'>('wip')
   const [display, setDisplay] = useState<'shelf' | 'list'>('shelf')
   const [query, setQuery] = useState('')
   const [activeDragId, setActiveDragId] = useState<string>()
-  const todayEntry = entries.find((entry) => entry.date === todayKey)
+  const today = useToday()
+  const todayEntry = entries.find(
+    (entry) => entry.date === format(today, 'yyyy-MM-dd'),
+  )
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -764,7 +576,7 @@ function PiecesView({
         eyebrow="Your studio"
         title="Pieces"
         subtitle={`${pieces.filter((piece) => piece.status === 'wip').length} works in progress · ${format(
-          prototypeToday,
+          today,
           'EEEE, MMMM d',
         )}`}
         actions={
@@ -785,14 +597,30 @@ function PiecesView({
         }
       />
 
+      {hasSampleData && (
+        <div className="sample-banner">
+          <span>
+            <strong>You’re exploring sample pieces.</strong>
+            <small>Remove them when you’re ready to log your own work.</small>
+          </span>
+          <button
+            type="button"
+            className="secondary-button secondary-button--compact"
+            onClick={onStartFresh}
+          >
+            Start my studio
+          </button>
+        </div>
+      )}
+
       <button
         type="button"
         className="today-card"
         onClick={onOpenTodayLog}
       >
         <span className="today-card__date">
-          <span>{format(prototypeToday, 'd')}</span>
-          {format(prototypeToday, 'MMM')}
+          <span>{format(today, 'd')}</span>
+          {format(today, 'MMM')}
         </span>
         <span className="today-card__copy">
           <span className="eyebrow">
@@ -911,8 +739,16 @@ function PiecesView({
       {visiblePieces.length === 0 && (
         <div className="empty-state">
           <Sparkles size={24} />
-          <h3>No pieces match this view</h3>
-          <p>Try a different filter, or add a new piece to your first shelf.</p>
+          <h3>
+            {pieces.length === 0
+              ? 'Your shelves are ready'
+              : 'No pieces match this view'}
+          </h3>
+          <p>
+            {pieces.length === 0
+              ? 'Add your first piece to follow it from wet clay to finished.'
+              : 'Try a different filter, or add a new piece to your first shelf.'}
+          </p>
           <button type="button" className="primary-button" onClick={onNewPiece}>
             <Plus size={17} />
             New piece
@@ -1085,8 +921,9 @@ function LogbookView({
   pieces: Piece[]
   onOpenEntry: (date: string) => void
 }) {
+  const today = useToday()
   const [mode, setMode] = useState<'diary' | 'calendar'>('diary')
-  const [month, setMonth] = useState(() => startOfMonth(prototypeToday))
+  const [month, setMonth] = useState(() => startOfMonth(today))
 
   const sortedEntries = [...entries].sort((a, b) =>
     b.date.localeCompare(a.date),
@@ -1147,7 +984,7 @@ function LogbookView({
           entries={entries}
           onPrevious={() => setMonth((current) => subMonths(current, 1))}
           onNext={() => setMonth((current) => addMonths(current, 1))}
-          onToday={() => setMonth(startOfMonth(prototypeToday))}
+          onToday={() => setMonth(startOfMonth(today))}
           onOpenDate={onOpenEntry}
         />
       )}
@@ -1244,6 +1081,7 @@ function CalendarView({
   onToday: () => void
   onOpenDate: (date: string) => void
 }) {
+  const today = useToday()
   const days = eachDayOfInterval({
     start: startOfWeek(startOfMonth(month)),
     end: endOfWeek(endOfMonth(month)),
@@ -1287,7 +1125,7 @@ function CalendarView({
         {days.map((day) => {
           const key = format(day, 'yyyy-MM-dd')
           const entry = entries.find((candidate) => candidate.date === key)
-          const isToday = isSameDay(day, prototypeToday)
+          const isToday = isSameDay(day, today)
           return (
             <button
               type="button"
@@ -1335,6 +1173,7 @@ function LibraryView({ pieces }: { pieces: Piece[] }) {
         title="Library"
         subtitle="Reusable knowledge, connected back to every piece that produced it."
       />
+      <PreviewNotice />
       <div className="segmented-control library-segments">
         <button
           type="button"
@@ -1487,6 +1326,7 @@ function FiringsView({
           </button>
         }
       />
+      <PreviewNotice />
       <div className="firing-list">
         {firings.map((firing) => {
           const loadPieces = firing.pieceIds
@@ -1575,6 +1415,7 @@ function InsightsView({
           </button>
         }
       />
+      <PreviewNotice />
       <div className="insight-hero-grid">
         <article className="insight-card insight-card--featured">
           <p className="eyebrow">B-Mix 5 · total shrinkage</p>
@@ -1729,6 +1570,16 @@ function QuickAddModal({
   )
 }
 
+function ClayOptions({ options }: { options: string[] }) {
+  return (
+    <datalist id="clay-body-options">
+      {options.map((option) => (
+        <option key={option} value={option} />
+      ))}
+    </datalist>
+  )
+}
+
 function NewPieceModal({
   clayOptions,
   onClose,
@@ -1736,24 +1587,17 @@ function NewPieceModal({
 }: {
   clayOptions: string[]
   onClose: () => void
-  onCreate: (input: {
-    type: PieceType
-    quantity: number
-    batchName?: string
-    clay?: string
-    photoUrl?: string
-  }) => void
+  onCreate: (input: NewPieceInput) => void
 }) {
   const [type, setType] = useState<PieceType>('mug')
   const [quantity, setQuantity] = useState(1)
   const [batchName, setBatchName] = useState('')
   const [clay, setClay] = useState('')
-  const [photoUrl, setPhotoUrl] = useState<string>()
-
-  const handlePhoto = (file?: File) => {
-    if (!file) return
-    setPhotoUrl(URL.createObjectURL(file))
-  }
+  const {
+    file: photoFile,
+    url: photoUrl,
+    pick: setPhotoFile,
+  } = usePickedFile()
 
   return (
     <Modal
@@ -1774,8 +1618,8 @@ function NewPieceModal({
                 type,
                 quantity,
                 batchName: batchName.trim() || undefined,
-                clay: clay || undefined,
-                photoUrl,
+                clay: clay.trim() || undefined,
+                photoFile,
               })
             }
           >
@@ -1819,20 +1663,17 @@ function NewPieceModal({
             <span className="eyebrow">Shelf preview</span>
             <PieceArt
               type={type}
+              previewUrl={photoUrl}
               className="piece-preview__art"
               decorative
-              style={photoUrl ? { display: 'none' } : undefined}
             />
-            {photoUrl && (
-              <img src={photoUrl} alt="Uploaded piece preview" />
-            )}
             <strong>
               {pieceTypeLabels[type]}{' '}
               <span>{quantity > 1 ? `× ${quantity}` : 'next ID'}</span>
             </strong>
             <small>
               {photoUrl
-                ? 'Prototype preview · automatic cutout follows in production'
+                ? 'Your photo appears on the shelf'
                 : 'Uses the type silhouette until you add a photo'}
             </small>
           </div>
@@ -1868,36 +1709,37 @@ function NewPieceModal({
           )}
           <label className="form-field">
             <span>Clay body <small>optional</small></span>
-            <select value={clay} onChange={(event) => setClay(event.target.value)}>
-              <option value="">Add later</option>
-              {clayOptions.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
+            <input
+              list="clay-body-options"
+              value={clay}
+              onChange={(event) => setClay(event.target.value)}
+              placeholder="Pick or type a clay body"
+            />
+            <ClayOptions options={clayOptions} />
           </label>
           <label className="upload-field">
             <ImagePlus size={19} />
             <span>
-              <strong>Add a photo</strong>
-              <small>Original is always kept</small>
+              <strong>{photoFile ? 'Change photo' : 'Add a photo'}</strong>
+              <small>Saved on this device</small>
             </span>
             <input
               type="file"
               accept="image/*"
-              onChange={(event) => handlePhoto(event.target.files?.[0])}
+              onChange={(event) => setPhotoFile(event.target.files?.[0])}
             />
           </label>
-          {photoUrl && (
+          {photoFile && (
             <div className="cutout-status">
               <WandSparkles size={17} />
               <span>
-                <strong>Cutout step previewed</strong>
-                <small>Crop, retry, and fallback controls come next.</small>
+                <strong>Photo ready</strong>
+                <small>Background removal comes with the phone app.</small>
               </span>
               <button
                 type="button"
                 className="icon-button"
-                onClick={() => setPhotoUrl(undefined)}
+                onClick={() => setPhotoFile(undefined)}
                 aria-label="Remove photo"
               >
                 <RotateCcw size={16} />
@@ -1921,14 +1763,7 @@ function ProgressModal({
   shelves: ShelfDefinition[]
   initialDestinationId?: string
   onClose: () => void
-  onSave: (input: {
-    pieceId: string
-    shelfId: string
-    stage: CeramicStage
-    note: string
-    measurements: Measurements
-    photoUrl?: string
-  }) => void
+  onSave: (input: ProgressInput) => void
 }) {
   const initialShelfId = initialDestinationId ?? piece.shelfId
   const [shelfId, setShelfId] = useState(initialShelfId)
@@ -1946,7 +1781,11 @@ function ProgressModal({
   const [diameter, setDiameter] = useState(
     piece.measurements.diameter?.toString() ?? '',
   )
-  const [photoUrl, setPhotoUrl] = useState<string>()
+  const {
+    file: photoFile,
+    url: photoUrl,
+    pick: setPhotoFile,
+  } = usePickedFile()
 
   const changeShelf = (nextShelfId: string) => {
     setShelfId(nextShelfId)
@@ -1983,7 +1822,7 @@ function ProgressModal({
                   height: height ? Number(height) : undefined,
                   diameter: diameter ? Number(diameter) : undefined,
                 },
-                photoUrl,
+                photoFile,
               })
             }
           >
@@ -2103,16 +1942,13 @@ function ProgressModal({
             )}
             <span>
               <strong>{photoUrl ? 'Photo ready' : 'Add progress photo'}</strong>
-              <small>Camera-first on a phone · original kept</small>
+              <small>Opens the camera on a phone · saved on this device</small>
             </span>
             <input
               type="file"
               accept="image/*"
               capture="environment"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                if (file) setPhotoUrl(URL.createObjectURL(file))
-              }}
+              onChange={(event) => setPhotoFile(event.target.files?.[0])}
             />
           </label>
           <div className="automatic-log-note">
@@ -2137,20 +1973,17 @@ function EditPieceModal({
   piece: Piece
   clayOptions: string[]
   onClose: () => void
-  onSave: (input: {
-    pieceId: string
-    customName?: string
-    clay?: string
-    batchName?: string
-    tags: string[]
-    photoUrl?: string
-  }) => void
+  onSave: (input: DetailsInput) => void
 }) {
   const [customName, setCustomName] = useState(piece.customName ?? '')
   const [clay, setClay] = useState(piece.clay ?? '')
   const [batchName, setBatchName] = useState(piece.batchName ?? '')
   const [tags, setTags] = useState(piece.tags.join(', '))
-  const [photoUrl, setPhotoUrl] = useState<string>()
+  const {
+    file: photoFile,
+    url: photoUrl,
+    pick: setPhotoFile,
+  } = usePickedFile()
 
   return (
     <Modal
@@ -2170,13 +2003,13 @@ function EditPieceModal({
               onSave({
                 pieceId: piece.id,
                 customName: customName.trim() || undefined,
-                clay: clay || undefined,
+                clay: clay.trim() || undefined,
                 batchName: batchName.trim() || undefined,
                 tags: tags
                   .split(',')
                   .map((tag) => tag.trim())
                   .filter(Boolean),
-                photoUrl,
+                photoFile,
               })
             }
           >
@@ -2200,7 +2033,8 @@ function EditPieceModal({
       <div className="edit-details-layout">
         <div className="edit-piece-preview">
           <PieceArt
-            piece={photoUrl ? { ...piece, photoUrl } : piece}
+            piece={piece}
+            previewUrl={photoUrl}
             className="edit-piece-preview__art"
           />
           <strong>{customName.trim() || piece.autoName}</strong>
@@ -2218,15 +2052,13 @@ function EditPieceModal({
           </label>
           <label className="form-field">
             <span>Clay body <small>optional</small></span>
-            <select value={clay} onChange={(event) => setClay(event.target.value)}>
-              <option value="">Not added</option>
-              {piece.clay && !clayOptions.includes(piece.clay) && (
-                <option value={piece.clay}>{piece.clay}</option>
-              )}
-              {clayOptions.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
+            <input
+              list="clay-body-options"
+              value={clay}
+              onChange={(event) => setClay(event.target.value)}
+              placeholder="Pick or type a clay body"
+            />
+            <ClayOptions options={clayOptions} />
           </label>
           <label className="form-field">
             <span>Set or series <small>optional</small></span>
@@ -2255,10 +2087,7 @@ function EditPieceModal({
             <input
               type="file"
               accept="image/*"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                if (file) setPhotoUrl(URL.createObjectURL(file))
-              }}
+              onChange={(event) => setPhotoFile(event.target.files?.[0])}
             />
           </label>
         </div>
@@ -2326,7 +2155,7 @@ function PieceDetailModal({
       <div className="piece-detail-layout">
         <aside className="piece-portrait">
           <div className="piece-portrait__stage">
-            <PieceArt piece={piece} />
+            <PieceArt piece={piece} variant="full" />
             <div className="mini-wood-shelf" />
           </div>
           <div className="piece-portrait__meta">
@@ -2435,6 +2264,13 @@ function PieceDetailModal({
                           <span>{event.measurements.diameter} cm wide</span>
                         )}
                       </div>
+                    )}
+                    {event.photoId && (
+                      <StoredPhoto
+                        id={event.photoId}
+                        alt={`${event.title} photo`}
+                        className="timeline-photo"
+                      />
                     )}
                   </div>
                 </article>
@@ -2597,12 +2433,16 @@ function LogDetailModal({
   pieces,
   onClose,
   onUpdate,
+  onAddPhoto,
   onOpenPiece,
 }: {
   entry: LogEntry
   pieces: Piece[]
   onClose: () => void
-  onUpdate: (updates: Partial<LogEntry>) => void
+  onUpdate: (
+    updates: Partial<Pick<LogEntry, 'title' | 'location' | 'notes' | 'status'>>,
+  ) => void
+  onAddPhoto: (file: File) => void
   onOpenPiece: (pieceId: string) => void
 }) {
   return (
@@ -2675,8 +2515,23 @@ function LogDetailModal({
               <strong>Add a day photo</strong>
               <small>Studio setup, kiln, tools, or inspiration</small>
             </span>
-            <input type="file" accept="image/*" />
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file) onAddPhoto(file)
+                event.target.value = ''
+              }}
+            />
           </label>
+          {(entry.photoIds?.length ?? 0) > 0 && (
+            <div className="day-photos">
+              {entry.photoIds?.map((id) => (
+                <StoredPhoto key={id} id={id} alt="Studio day photo" />
+              ))}
+            </div>
+          )}
         </aside>
         <section className="log-activity-list">
           <div className="section-heading">

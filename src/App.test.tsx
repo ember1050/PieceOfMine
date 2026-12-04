@@ -2,11 +2,28 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import App from './App'
+import { createMemoryPhotoStore } from './photos/photoStore'
+import { initialSeed } from './store/seed'
+import { createMemoryStore } from './store/store'
+import { StudioProvider } from './store/StudioProvider'
+import { applyChanges, emptyTables } from './store/tables'
 
-describe('PieceOfMine prototype', () => {
+function renderStudio() {
+  const store = createMemoryStore(
+    applyChanges(emptyTables(), initialSeed(new Date(), true)),
+  )
+  render(
+    <StudioProvider store={store} photos={createMemoryPhotoStore()}>
+      <App />
+    </StudioProvider>,
+  )
+  return store
+}
+
+describe('PieceOfMine', () => {
   it('creates an individually tracked batch from the Pieces shelf', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderStudio()
 
     expect(
       screen.getByRole('heading', { name: 'Pieces', level: 1 }),
@@ -32,7 +49,7 @@ describe('PieceOfMine prototype', () => {
 
   it('adds a progress update to today’s diary automatically', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderStudio()
 
     await user.click(
       screen.getByRole('button', { name: /Log progress for Blue hour/i }),
@@ -58,10 +75,8 @@ describe('PieceOfMine prototype', () => {
     expect(
       screen.getByRole('heading', { name: 'Logbook', level: 1 }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('Blue hour · Bone-dry'),
-    ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Open studio/i }))
+    expect(screen.getByText('Blue hour · Bone-dry')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Studio day/ }))
     expect(
       screen.getByText('Handle is dry and the rim stayed round.'),
     ).toBeInTheDocument()
@@ -69,12 +84,14 @@ describe('PieceOfMine prototype', () => {
 
   it('edits piece metadata without creating a progress activity', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderStudio()
 
     const todayCard = screen.getByRole('button', {
       name: /TODAY’S STUDIO LOG/i,
     })
-    expect(todayCard).toHaveTextContent('1 activity recorded')
+    expect(todayCard).toHaveTextContent(
+      'Your first action will start it automatically',
+    )
 
     await user.click(
       screen.getByRole('button', { name: /Open Blue hour, Leather-hard/i }),
@@ -88,7 +105,9 @@ describe('PieceOfMine prototype', () => {
     const displayName = screen.getByLabelText(/Display name/i)
     await user.clear(displayName)
     await user.type(displayName, 'Studio mug')
-    await user.selectOptions(screen.getByLabelText(/Clay body/i), 'Speckled Buff')
+    const clay = screen.getByLabelText(/Clay body/i)
+    await user.clear(clay)
+    await user.type(clay, 'Speckled Buff')
     await user.click(screen.getByRole('button', { name: 'Save details' }))
 
     expect(
@@ -100,6 +119,22 @@ describe('PieceOfMine prototype', () => {
 
     const closeButtons = screen.getAllByRole('button', { name: 'Close' })
     await user.click(closeButtons[closeButtons.length - 1])
-    expect(todayCard).toHaveTextContent('1 activity recorded')
+    expect(todayCard).toHaveTextContent(
+      'Your first action will start it automatically',
+    )
+  })
+
+  it('removes sample pieces when starting a real studio', async () => {
+    const user = userEvent.setup()
+    const store = renderStudio()
+
+    await user.click(screen.getByRole('button', { name: 'Start my studio' }))
+
+    expect(
+      screen.getByText('Sample pieces removed. Your studio is ready.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Your shelves are ready')).toBeInTheDocument()
+    expect(store.getSnapshot().tables.pieces).toHaveLength(0)
+    expect(store.getSnapshot().tables.shelves).toHaveLength(4)
   })
 })

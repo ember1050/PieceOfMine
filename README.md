@@ -1,10 +1,10 @@
 # PieceOfMine
 
-A responsive coded prototype for a pottery tracking app. It centers works in
-progress on a visual studio shelf and builds a calendar/diary entry
-automatically from normal piece updates.
+A pottery tracking app in early alpha. It centers works in progress on a
+visual studio shelf and builds a calendar/diary entry automatically from normal
+piece updates.
 
-## Prototype flows
+## What works
 
 - Customizable Greenware, Bisque, Glazed, and Finished shelves
 - Transparent-style piece visuals with form-specific silhouette fallbacks
@@ -13,12 +13,14 @@ automatically from normal piece updates.
 - Tap or drag-driven progress capture with stage, measurements, photos, and notes
 - Piece timelines with shrinkage-oriented measurements
 - Automatic studio-day diary plus calendar view
-- Clay, glaze, test-tile, firing, and insights screens with realistic sample data
+- Pieces, progress, studio days, and photos saved on the device
+- Sample pieces on first launch, removable with **Start my studio**
+- Clay, glaze, test-tile, firing, and insights previews with sample data
 - Responsive mobile navigation and accessible compact-list fallback
 
-This phase intentionally uses in-memory fixture data. Authentication,
-persistence, sync, and production photo segmentation come after the UX flow is
-reviewed.
+Data is stored in a PowerSync SQLite database on the device (OPFS where the
+browser supports it, IndexedDB otherwise), and photos are compressed into
+IndexedDB. Accounts, sync, and cloud backup come in Phase 2.
 
 See [docs/ROLLOUT.md](docs/ROLLOUT.md) for the release phases, sync and account
 design, store requirements, and what to monitor.
@@ -41,9 +43,9 @@ npm run lint
 3. Open the Network URL printed by Vite in Safari on the iPhone.
 4. Keep the Mac awake and the command running while testing.
 
-The current prototype is fixture-backed and in-memory: changes disappear on
-reload and do not sync between the Mac and iPhone. A deployed HTTPS build plus
-local persistence is required before treating it as an installable test app.
+Browsers only allow saving on secure (HTTPS) addresses, so over the local
+network the app opens in demo mode and nothing is saved. Use an HTTPS
+deployment to test saving.
 
 ## Stack
 

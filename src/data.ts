@@ -382,8 +382,8 @@ export const initialPieces: Piece[] = [
 
 export const initialLogEntries: LogEntry[] = [
   {
-    id: 'log-today',
-    date: todayKey,
+    id: 'log-yesterday',
+    date: dayKey(1),
     title: 'Open studio',
     location: 'Community studio',
     notes: 'Focus on trimming the mug set and checking the slow-dry shelf.',

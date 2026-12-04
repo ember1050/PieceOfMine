@@ -1,11 +1,22 @@
 import type { CSSProperties } from 'react'
+import type { PhotoVariant } from '../photos/photoStore'
+import { usePhotoUrl } from '../store/hooks'
 import type { Piece, PieceType } from '../types'
 
 interface PieceArtProps {
   piece?: Pick<
     Piece,
-    'id' | 'type' | 'color' | 'accent' | 'photoUrl' | 'customName' | 'autoName'
+    | 'id'
+    | 'type'
+    | 'color'
+    | 'accent'
+    | 'coverPhotoId'
+    | 'customName'
+    | 'autoName'
   >
+  /** Shows a picked photo before it is saved. */
+  previewUrl?: string
+  variant?: PhotoVariant
   type?: PieceType
   color?: string
   accent?: string
@@ -19,6 +30,8 @@ const fallbackAccent = '#8b745b'
 
 export function PieceArt({
   piece,
+  previewUrl,
+  variant = 'thumb',
   type = 'mug',
   color = fallbackColor,
   accent = fallbackAccent,
@@ -26,6 +39,8 @@ export function PieceArt({
   style,
   decorative = false,
 }: PieceArtProps) {
+  const storedUrl = usePhotoUrl(piece?.coverPhotoId, variant)
+  const imageUrl = previewUrl ?? storedUrl
   const resolvedType = piece?.type ?? type
   const resolvedColor = piece?.color ?? color
   const resolvedAccent = piece?.accent ?? accent
@@ -39,13 +54,13 @@ export function PieceArt({
     strokeWidth: 1.4,
   }
 
-  if (piece?.photoUrl) {
+  if (imageUrl) {
     return (
       <img
-        className={className}
+        className={`${className ?? ''} piece-photo`}
         style={style}
-        src={piece.photoUrl}
-        alt={decorative ? '' : piece.customName ?? piece.autoName}
+        src={imageUrl}
+        alt={decorative ? '' : (piece?.customName ?? piece?.autoName ?? 'Piece photo')}
       />
     )
   }
