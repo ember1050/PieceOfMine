@@ -15,6 +15,7 @@ piece updates.
 - Automatic studio-day diary plus calendar view
 - Pieces, progress, studio days, and photos saved on the device
 - Backup and restore: one zip file with every piece, studio day, and photo
+- Installable to the Home Screen or desktop, and works offline after the first visit
 - Sample pieces on first launch, removable with **Start my studio**
 - Clay, glaze, test-tile, firing, and insights previews with sample data
 - Responsive mobile navigation and accessible compact-list fallback

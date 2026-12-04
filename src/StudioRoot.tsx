@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import App from './App'
 import { Brand } from './components/Brand'
+import { keepInstalledAppData } from './pwa/installedApp'
+import { UpdatePrompt } from './pwa/UpdatePrompt'
 import {
   createIdbPhotoStore,
   createMemoryPhotoStore,
@@ -36,6 +38,7 @@ async function openDeviceStudio(): Promise<OpenedStudio> {
   if (!getSetting(store.getSnapshot().tables, SETTING_INITIALIZED)) {
     await store.apply(initialSeed(new Date(), true))
   }
+  void keepInstalledAppData()
   return { store, photos: createIdbPhotoStore() }
 }
 
@@ -48,8 +51,17 @@ function openDemoStudio(): OpenedStudio {
   }
 }
 
-/** Opens the on-device studio database before showing the app. */
 export function StudioRoot() {
+  return (
+    <>
+      <StudioGate />
+      <UpdatePrompt />
+    </>
+  )
+}
+
+/** Opens the on-device studio database before showing the app. */
+function StudioGate() {
   const [state, setState] = useState<OpenState>(() =>
     window.isSecureContext ? { status: 'opening' } : { status: 'insecure' },
   )

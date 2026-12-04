@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BackupError, saveFile, type BackupContents } from '../backup/backup'
+import { isInstalledApp } from '../pwa/installedApp'
 import {
   SETTING_LAST_BACKUP,
   useStudioActions,
@@ -182,8 +183,7 @@ export function SettingsModal({
               <>
                 <p className="settings-note">
                   The browser may clear saved data when the device runs low on
-                  space. Add PieceOfMine to your Home Screen and back up
-                  regularly.
+                  space. Back up regularly.
                 </p>
                 <button
                   type="button"
@@ -195,6 +195,13 @@ export function SettingsModal({
                 </button>
               </>
             ))}
+          {persistence === 'device' && !isInstalledApp() && (
+            <p className="settings-note">
+              <strong>Install the app:</strong> on iPhone, tap Share, then Add
+              to Home Screen. Its storage is separate from Safari’s, so pieces
+              added here won’t appear there. Move them with a backup.
+            </p>
+          )}
         </section>
 
         <section className="settings-section">

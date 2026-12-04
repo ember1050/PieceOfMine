@@ -3592,3 +3592,54 @@ a.secondary-button {
   color: var(--ink);
   text-decoration: none;
 }
+
+/* App updates */
+.update-prompt {
+  position: fixed;
+  z-index: 160;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  display: flex;
+  width: min(100% - 28px, 460px);
+  margin-inline: auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: #fffdf9;
+  box-shadow: var(--shadow-lg);
+  font-size: 0.74rem;
+  animation: toast-in 240ms ease-out;
+}
+
+.update-prompt > span {
+  display: grid;
+  gap: 2px;
+}
+
+.update-prompt small {
+  color: var(--muted);
+}
+
+.update-prompt__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.update-prompt--quiet {
+  justify-content: center;
+  color: #fff;
+  background: #394a42;
+  font-weight: 750;
+}
+
+@media (max-width: 820px) {
+  .update-prompt {
+    bottom: 84px;
+  }
+}

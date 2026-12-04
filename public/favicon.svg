@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="16" fill="#f3ede4"/>
-  <path d="M17 21h30l-3 28c-.6 6-5.5 10-11.5 10h-1C25.5 59 20.6 55 20 49z" fill="#a95737"/>
-  <path d="M47 26c10-2 13 4 12 11-1 8-7 11-14 9" fill="none" stroke="#7f3d27" stroke-width="6" stroke-linecap="round"/>
-  <ellipse cx="32" cy="21" rx="15" ry="4" fill="#7f3d27" opacity=".62"/>
+  <g transform="translate(-7.5 -6)">
+    <path d="M17 21h30l-3 28c-.6 6-5.5 10-11.5 10h-1C25.5 59 20.6 55 20 49z" fill="#a95737"/>
+    <path d="M47 26c10-2 13 4 12 11-1 8-7 11-14 9" fill="none" stroke="#7f3d27" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="32" cy="21" rx="15" ry="4" fill="#7f3d27" opacity=".62"/>
+  </g>
 </svg>
