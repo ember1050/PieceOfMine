@@ -2,7 +2,7 @@
 
 A living tracker for taking PieceOfMine from prototype to public web and mobile apps. Check items off as they land and review **What to watch** regularly.
 
-**Current status:** Phase 0 is complete: a coded UX prototype running on sample data. Code lives in the public repo [ember1050/PieceOfMine](https://github.com/ember1050/PieceOfMine). It is not yet deployed, persistent, or synced. **Next up:** Phase 1.
+**Current status:** Phase 1 is live: the installable alpha runs at <https://ember1050.github.io/PieceOfMine/>, saves on the device, works offline, and deploys on every push to `main` of [ember1050/PieceOfMine](https://github.com/ember1050/PieceOfMine). **Next up:** log 10+ real studio sessions from the Home Screen app (the Phase 1 exit), then Phase 2.
 
 ## Target setup
 
@@ -28,13 +28,15 @@ A living tracker for taking PieceOfMine from prototype to public web and mobile 
 
 ### Phase 1: Installable web alpha (you, on your phone)
 
-- [ ] Put the project in git and a public GitHub repository
-- [ ] Local persistence with PowerSync local-only tables (no account needed)
-- [ ] PWA basics: manifest, icons, offline app shell, persistent-storage request
-- [ ] Real camera capture, image compression, local photo storage
-- [ ] JSON export and import as a safety net before cloud backup
-- [ ] Deploy to an HTTPS host with separate preview and production URLs
-- [ ] Error monitoring and an in-app feedback link
+- [x] Put the project in git and a public GitHub repository
+- [x] Local persistence with PowerSync local-only tables (no account needed)
+- [x] PWA basics: manifest, icons, offline app shell, persistent-storage request (automatic in the installed app)
+- [x] Real camera capture, image compression, local photo storage
+- [x] Backup and restore (a zip of JSON data plus photos) as a safety net before cloud backup
+- [x] Deploy to an HTTPS host: GitHub Pages, deployed by GitHub Actions on every push to `main`
+- [ ] Preview URLs for branches: GitHub Pages hosts one site per repo, so this needs another host (such as Cloudflare Pages)
+- [x] In-app feedback link (opens a GitHub issue)
+- [ ] Error monitoring: needs a service account (such as Sentry)
 
 **Exit:** you log 10+ real studio sessions from the Home Screen app without losing data.
 
@@ -128,10 +130,14 @@ Sources: [App Review Guidelines](https://developer.apple.com/app-store/review/gu
 - **PowerSync's Capacitor SDK is in beta.** Its native SQLite driver is described as production-ready for tested use cases, but native encryption isn't supported yet. Re-check before Phase 3; the fallback is Expo/React Native with PowerSync's React Native SDK.
 - **App Review can reject WebView-based apps** under Guideline 4.2. Ship real native capabilities.
 - **Store billing rules change often.** Re-read Guideline 3.1 before Phase 4.
+- **The alpha's data belongs to the `ember1050.github.io` origin.** Every GitHub Pages site on that account shares its storage, and a custom domain starts empty. Back up before switching domains, then restore on the new one.
+- **Home Screen web apps on iPhone don't share storage with Safari tabs.** Pieces added in Safari stay there; backups move them.
 
 ## Decision log
 
 - **Oct 2026:** Pieces-first visual shelf; Logbook with diary and calendar views; studio-day entries created automatically.
 - **Oct 2026:** "Edit details" is separate from "Log progress" and never creates timeline or diary entries.
+- **Dec 2026:** Phase 1 is hosted on GitHub Pages. New versions are offered with an Update button rather than reloading mid-entry.
+- **Dec 2026:** The lockfile omits registry URLs (`.npmrc`), so installs work from both the public npm registry and private mirrors.
 - **Nov 2026:** Local-first sync with PowerSync and Supabase; workspace-based accounts; tiered backup.
 - **Dec 2026:** Mobile apps use Capacitor around the same React app. This replaces the earlier Expo/React Native plan to keep one UI codebase; Expo remains the fallback.
