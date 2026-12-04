@@ -10,6 +10,8 @@ const commit = process.env.GITHUB_SHA?.slice(0, 7)
 
 // https://vite.dev/config/
 export default defineConfig({
+  // GitHub Pages serves the app from /PieceOfMine/; CI sets this.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [
     react(),
     VitePWA({
