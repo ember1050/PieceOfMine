@@ -16,6 +16,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   addMonths,
+  differenceInCalendarDays,
   eachDayOfInterval,
   endOfMonth,
   endOfWeek,
@@ -64,6 +65,7 @@ import {
 import './App.css'
 import { Modal } from './components/Modal'
 import { PieceArt } from './components/PieceArt'
+import { SettingsModal } from './components/SettingsModal'
 import { Brand } from './components/Brand'
 import { StoredPhoto } from './components/StoredPhoto'
 import { clayBodies, firings, glazes, testTiles } from './data'
@@ -75,8 +77,10 @@ import type {
   PieceDetailsInput,
 } from './store/commands'
 import {
+  SETTING_LAST_BACKUP,
   useStudioActions,
   useStudioPersistence,
+  useStudioSetting,
   useStudioView,
 } from './store/hooks'
 import {
@@ -136,9 +140,18 @@ const getDefaultStage = (
 }
 
 function App() {
-  const { shelves, pieces, logEntries, hasSampleData } = useStudioView()
+  const { shelves, pieces, logEntries, hasSampleData, realPieceCount } =
+    useStudioView()
   const actions = useStudioActions()
   const persistence = useStudioPersistence()
+  const lastBackup = useStudioSetting(SETTING_LAST_BACKUP)
+  const today = useToday()
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const needsBackup =
+    persistence === 'device' &&
+    realPieceCount >= 3 &&
+    (!lastBackup ||
+      differenceInCalendarDays(today, parseISO(lastBackup)) >= 14)
   const [activeTab, setActiveTab] = useState<AppTab>('pieces')
   const [quickAddOpen, setQuickAddOpen] = useState(false)
   const [newPieceOpen, setNewPieceOpen] = useState(false)
@@ -251,6 +264,8 @@ function App() {
           onNewPiece={() => setNewPieceOpen(true)}
           hasSampleData={hasSampleData}
           onStartFresh={startFresh}
+          needsBackup={needsBackup}
+          onBackUp={() => setSettingsOpen(true)}
         />
       )
     }
@@ -296,11 +311,16 @@ function App() {
           <Plus size={18} />
           Add to studio
         </button>
-        <div className="sidebar-footer">
-          <div className="avatar">EP</div>
-          <div>
+        <button
+          type="button"
+          className="sidebar-footer"
+          onClick={() => setSettingsOpen(true)}
+          aria-label="Studio settings"
+        >
+          <span className="avatar">EP</span>
+          <span className="sidebar-footer__text">
             <strong>My studio</strong>
-            <span>
+            <span className="sidebar-footer__status">
               <span
                 className={`sync-dot ${persistence === 'memory' ? 'sync-dot--off' : ''}`}
               />{' '}
@@ -308,8 +328,8 @@ function App() {
                 ? 'Saved on this device'
                 : 'Demo mode · not saved'}
             </span>
-          </div>
-        </div>
+          </span>
+        </button>
       </aside>
 
       <main className="main-content">
@@ -318,7 +338,8 @@ function App() {
           <button
             type="button"
             className="icon-button"
-            aria-label="More options"
+            aria-label="Studio settings"
+            onClick={() => setSettingsOpen(true)}
           >
             <MoreHorizontal size={22} />
           </button>
@@ -445,6 +466,14 @@ function App() {
         />
       )}
 
+      {settingsOpen && (
+        <SettingsModal
+          hasSampleData={hasSampleData}
+          onClose={() => setSettingsOpen(false)}
+          onToast={showToast}
+        />
+      )}
+
       {toast && (
         <div className="toast" role="status">
           <CheckCircle2 size={18} />
@@ -501,6 +530,8 @@ function PiecesView({
   onNewPiece,
   hasSampleData,
   onStartFresh,
+  needsBackup,
+  onBackUp,
 }: {
   pieces: Piece[]
   shelves: ShelfDefinition[]
@@ -512,6 +543,8 @@ function PiecesView({
   onNewPiece: () => void
   hasSampleData: boolean
   onStartFresh: () => void
+  needsBackup: boolean
+  onBackUp: () => void
 }) {
   const [scope, setScope] = useState<'wip' | 'finished' | 'all'>('wip')
   const [display, setDisplay] = useState<'shelf' | 'list'>('shelf')
@@ -609,6 +642,24 @@ function PiecesView({
             onClick={onStartFresh}
           >
             Start my studio
+          </button>
+        </div>
+      )}
+
+      {needsBackup && (
+        <div className="sample-banner backup-banner">
+          <span>
+            <strong>Back up your studio.</strong>
+            <small>
+              Until accounts arrive, your pieces live only on this device.
+            </small>
+          </span>
+          <button
+            type="button"
+            className="secondary-button secondary-button--compact"
+            onClick={onBackUp}
+          >
+            Back up
           </button>
         </div>
       )}

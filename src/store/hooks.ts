@@ -5,12 +5,25 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import {
+  createBackup,
+  readBackup,
+  type BackupContents,
+} from '../backup/backup'
 import { useToday } from '../hooks/useToday'
 import { processPhoto, type PhotoVariant } from '../photos/photoStore'
 import { assembleStudio } from './assemble'
 import * as commands from './commands'
 import { newId, StudioContext } from './studioContext'
-import type { ChangeSet, LogEntryRow, PhotoRow, SettingRow } from './tables'
+import {
+  getSetting,
+  type ChangeSet,
+  type LogEntryRow,
+  type PhotoRow,
+  type SettingRow,
+} from './tables'
+
+export const SETTING_LAST_BACKUP = 'lastBackupAt'
 
 function useStudioContext() {
   const value = useContext(StudioContext)
@@ -31,6 +44,10 @@ export function useStudioView() {
   const tables = useStudioTables()
   const today = useToday()
   return useMemo(() => assembleStudio(tables, today), [tables, today])
+}
+
+export function useStudioSetting(key: string) {
+  return getSetting(useStudioTables(), key)
 }
 
 export function useStudioPersistence() {
@@ -121,6 +138,18 @@ export function useStudioActions() {
       async setSetting(id: string, value: string) {
         const row: SettingRow = { id, value }
         await apply({ put: { settings: [row] } })
+      },
+      createBackup: () => createBackup(tables(), photos, new Date()),
+      readBackup: (file: Blob) => readBackup(file),
+      /** Replaces all data and photos with the backup's contents. */
+      async restoreBackup(backup: BackupContents) {
+        // Photos go in before the rows that show them, so views find them.
+        for (const [id, files] of backup.photos) {
+          if (files.full) await photos.save(id, files.full, files.thumb ?? files.full)
+        }
+        await apply(commands.replaceAllData(backup.tables))
+        const kept = new Set(backup.tables.photos.map((photo) => photo.id))
+        await photos.remove((await photos.ids()).filter((id) => !kept.has(id)))
       },
     }
   }, [store, photos])

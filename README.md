@@ -14,13 +14,15 @@ piece updates.
 - Piece timelines with shrinkage-oriented measurements
 - Automatic studio-day diary plus calendar view
 - Pieces, progress, studio days, and photos saved on the device
+- Backup and restore: one zip file with every piece, studio day, and photo
 - Sample pieces on first launch, removable with **Start my studio**
 - Clay, glaze, test-tile, firing, and insights previews with sample data
 - Responsive mobile navigation and accessible compact-list fallback
 
 Data is stored in a PowerSync SQLite database on the device (OPFS where the
 browser supports it, IndexedDB otherwise), and photos are compressed into
-IndexedDB. Accounts, sync, and cloud backup come in Phase 2.
+IndexedDB. Back up from **Studio data** (the studio button in the sidebar or
+the ••• menu on phones). Accounts, sync, and cloud backup come in Phase 2.
 
 See [docs/ROLLOUT.md](docs/ROLLOUT.md) for the release phases, sync and account
 design, store requirements, and what to monitor.

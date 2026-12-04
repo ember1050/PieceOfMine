@@ -1,4 +1,4 @@
-import { clear, createStore, delMany, get, setMany } from 'idb-keyval'
+import { clear, createStore, delMany, get, keys, setMany } from 'idb-keyval'
 
 export type PhotoVariant = 'full' | 'thumb'
 
@@ -7,9 +7,18 @@ export interface PhotoStore {
   load(id: string, variant: PhotoVariant): Promise<Blob | undefined>
   remove(ids: string[]): Promise<void>
   clear(): Promise<void>
+  /** IDs of every stored photo. */
+  ids(): Promise<string[]>
 }
 
 const key = (id: string, variant: PhotoVariant) => `${id}:${variant}`
+const idsOf = (storedKeys: Iterable<unknown>) => [
+  ...new Set(
+    [...storedKeys].map((stored) =>
+      String(stored).slice(0, String(stored).lastIndexOf(':')),
+    ),
+  ),
+]
 
 interface StoredBlob {
   type: string
@@ -45,6 +54,7 @@ export function createIdbPhotoStore(): PhotoStore {
         store,
       ),
     clear: () => clear(store),
+    ids: async () => idsOf(await keys(store)),
   }
 }
 
@@ -66,6 +76,9 @@ export function createMemoryPhotoStore(): PhotoStore {
     },
     async clear() {
       blobs.clear()
+    },
+    async ids() {
+      return idsOf(blobs.keys())
     },
   }
 }

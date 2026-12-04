@@ -137,7 +137,7 @@
   letter-spacing: 0.06em;
 }
 
-.sidebar-footer > div:last-child {
+.sidebar-footer__text {
   display: grid;
   gap: 2px;
 }
@@ -146,7 +146,7 @@
   font-size: 0.78rem;
 }
 
-.sidebar-footer span {
+.sidebar-footer__status {
   color: var(--muted);
   font-size: 0.65rem;
 }
@@ -3474,4 +3474,121 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+/* Studio settings */
+button.sidebar-footer {
+  width: 100%;
+  padding: 19px 6px 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+button.sidebar-footer:hover strong {
+  color: var(--terracotta-dark);
+}
+
+.backup-banner {
+  border-color: #d9b48f;
+  background: #fbf1e4;
+}
+
+.settings {
+  display: grid;
+  gap: 4px;
+}
+
+.settings-section {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.settings-section:last-of-type {
+  border-bottom: 0;
+}
+
+.settings-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.settings-section h3 svg {
+  color: var(--terracotta);
+}
+
+.settings-section p {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.settings-note {
+  color: var(--muted);
+}
+
+.settings-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #42644a;
+  font-weight: 700;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settings-file {
+  position: relative;
+  overflow: hidden;
+}
+
+.settings-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.settings-confirm {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f6e7e2;
+}
+
+.settings-warning,
+.settings-error {
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #7a3326;
+  background: #f6e2dc;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.settings-danger-link {
+  color: #9a4a3b;
+}
+
+.settings-version {
+  color: var(--soft-muted);
+  font-size: 0.66rem !important;
+}
+
+a.secondary-button {
+  color: var(--ink);
+  text-decoration: none;
 }

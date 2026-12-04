@@ -13,6 +13,7 @@ export interface StudioView {
   pieces: Piece[]
   logEntries: LogEntry[]
   hasSampleData: boolean
+  realPieceCount: number
 }
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -117,5 +118,6 @@ export function assembleStudio(tables: StudioTables, today: Date): StudioView {
     pieces,
     logEntries,
     hasSampleData: hasSampleData(tables),
+    realPieceCount: tables.pieces.filter((piece) => !piece.isSample).length,
   }
 }

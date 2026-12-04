@@ -137,4 +137,27 @@ describe('PieceOfMine', () => {
     expect(store.getSnapshot().tables.pieces).toHaveLength(0)
     expect(store.getSnapshot().tables.shelves).toHaveLength(4)
   })
+
+  it('opens studio settings with backup and sample-data controls', async () => {
+    const user = userEvent.setup()
+    const store = renderStudio()
+
+    await user.click(
+      screen.getAllByRole('button', { name: 'Studio settings' })[0],
+    )
+
+    expect(
+      screen.getByRole('heading', { name: 'Studio data' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('You haven’t made a backup yet.')).toBeInTheDocument()
+    expect(screen.getByText('Version test')).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Remove sample pieces' }),
+    )
+    expect(store.getSnapshot().tables.pieces).toHaveLength(0)
+    expect(
+      screen.getByRole('button', { name: 'Add sample pieces' }),
+    ).toBeInTheDocument()
+  })
 })
