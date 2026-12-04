@@ -3643,3 +3643,16 @@ a.secondary-button {
     bottom: 84px;
   }
 }
+
+/* iPhone Safari zooms the page into any text field under 16px when tapped. */
+@media (pointer: coarse) {
+  .search-field input,
+  .form-field input,
+  .form-field select,
+  .form-field textarea,
+  .metric-field input,
+  .shelf-manager__row > label input,
+  .shelf-remove-confirm select {
+    font-size: 16px;
+  }
+}
